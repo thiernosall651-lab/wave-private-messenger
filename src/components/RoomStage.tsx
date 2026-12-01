@@ -66,7 +66,7 @@ export function RoomStage({ roomId, code, selfId, firstName, nickname, avatarPat
   const [wallpaper, setWallpaper] = useState<string>("wp-default");
   const [wallpaperPhoto, setWallpaperPhoto] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const [panel, setPanel] = useState<"none" | "wallpaper" | "profile">("none");
+  const [panel, setPanel] = useState<"none" | "wallpaper" | "profile" | "peer-media">("none");
   const [remoteHidden, setRemoteHidden] = useState(false);
 
   useEffect(() => {

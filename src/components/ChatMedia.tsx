@@ -118,3 +118,93 @@ export function Lightbox({ url, onClose }: { url: string; onClose: () => void })
     </div>
   );
 }
+
+export type ChatMediaGalleryItem = {
+  id: string;
+  user_id: string;
+  created_at: string;
+  kind: "image" | "video";
+  media_path: string;
+  view_once?: boolean | null;
+  deleted_at?: string | null;
+};
+
+function GalleryTile({ item, onOpen }: { item: ChatMediaGalleryItem; onOpen: (item: ChatMediaGalleryItem, url: string) => void }) {
+  const { url, failed } = useSignedUrl(item.media_path);
+  return (
+    <button
+      type="button"
+      disabled={!url}
+      onClick={() => url && onOpen(item, url)}
+      className="relative aspect-square min-w-0 overflow-hidden rounded-xl bg-secondary disabled:opacity-60"
+      aria-label={item.kind === "image" ? "Open shared photo" : "Play shared video"}
+    >
+      {url ? item.kind === "image" ? (
+        <img src={url} alt="Shared media" loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <video src={url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+      ) : (
+        <span className="flex h-full items-center justify-center text-xs text-muted-foreground">{failed ? "Unavailable" : "Loading…"}</span>
+      )}
+      {item.kind === "video" && (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-white">
+          <Play className="h-8 w-8 drop-shadow" />
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function MediaGallery({
+  items,
+  loading,
+  error,
+  peerName,
+  onClose,
+}: {
+  items: ChatMediaGalleryItem[];
+  loading: boolean;
+  error: string | null;
+  peerName: string;
+  onClose: () => void;
+}) {
+  const [selected, setSelected] = useState<{ item: ChatMediaGalleryItem; url: string } | null>(null);
+  const photos = items.filter((item) => item.kind === "image").length;
+  const videos = items.filter((item) => item.kind === "video").length;
+
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label={peerName + " shared media"}>
+      <header className="flex shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-3">
+        <button type="button" onClick={onClose} aria-label="Back to conversation" className="rounded-full p-2 hover:bg-secondary">
+          <X className="h-5 w-5" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{peerName}</p>
+          <p className="text-xs text-muted-foreground">Médias · {photos} photos · {videos} vidéos</p>
+        </div>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {loading && <p className="py-10 text-center text-sm text-muted-foreground">Chargement des médias…</p>}
+        {!loading && error && <p role="alert" className="py-10 text-center text-sm text-destructive">{error}</p>}
+        {!loading && !error && items.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Aucune photo ou vidéo partagée pour le moment.</p>}
+        {!loading && !error && items.length > 0 && (
+          <div className="grid grid-cols-3 gap-1.5">
+            {items.map((item) => <GalleryTile key={item.id} item={item} onOpen={(media, url) => setSelected({ item: media, url })} />)}
+          </div>
+        )}
+      </div>
+      {selected && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 p-3" role="dialog" aria-modal="true" aria-label="Shared media preview" onClick={() => setSelected(null)}>
+          <button type="button" onClick={() => setSelected(null)} aria-label="Close media" className="absolute right-4 top-4 z-10 rounded-full bg-white/15 p-2 text-white">
+            <X className="h-5 w-5" />
+          </button>
+          {selected.item.kind === "image" ? (
+            <img src={selected.url} alt="Shared photo" className="max-h-full max-w-full rounded-lg object-contain" onClick={(event) => event.stopPropagation()} />
+          ) : (
+            <video src={selected.url} controls autoPlay playsInline className="max-h-full max-w-full rounded-lg" onClick={(event) => event.stopPropagation()} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

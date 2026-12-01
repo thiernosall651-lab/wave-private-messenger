@@ -107,17 +107,22 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
       try {
         const all: ChatMediaGalleryItem[] = [];
         const pageSize = 500;
+        let legacySchema = false;
         for (let offset = 0; offset < 10000; offset += pageSize) {
-          const { data, error } = await supabase
+          let query = supabase
             .from("room_messages")
-            .select("id, user_id, created_at, kind, media_path, view_once, deleted_at")
+            .select(legacySchema ? "id, user_id, created_at, kind, media_path" : "id, user_id, created_at, kind, media_path, view_once, deleted_at")
             .eq("room_id", roomId)
             .in("kind", ["image", "video"])
-            .not("media_path", "is", null)
-            .eq("view_once", false)
-            .is("deleted_at", null)
-            .order("created_at", { ascending: false })
-            .range(offset, offset + pageSize - 1);
+            .not("media_path", "is", null);
+          if (!legacySchema) query = query.eq("view_once", false).is("deleted_at", null);
+          let { data, error } = await query.order("created_at", { ascending: false }).range(offset, offset + pageSize - 1);
+          if (error && !legacySchema && /view_once|deleted_at/i.test(error.message) && /column|schema cache|does not exist|could not find/i.test(error.message)) {
+            legacySchema = true;
+            offset = -pageSize;
+            all.length = 0;
+            continue;
+          }
           if (error) throw error;
           const rows = (data ?? []) as unknown as ChatMediaGalleryItem[];
           all.push(...rows.filter((item) => !!item.media_path && !item.view_once && !item.deleted_at));

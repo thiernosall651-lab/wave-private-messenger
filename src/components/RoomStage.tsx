@@ -171,14 +171,21 @@ export function RoomStage({ roomId, code, selfId, firstName, nickname, avatarPat
         <button onClick={handleLeave} disabled={leaving} aria-label="Leave room" className="rounded-full p-2 text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="relative">
-          <Avatar path={profile?.avatar_url} name={peerName ?? "?"} size={40} />
-          <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-card ${online ? "bg-success" : "bg-muted-foreground"}`} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-base font-semibold">{peerName ?? "WAVE"}</p>
-          <p className={`truncate text-xs ${typing ? "text-primary" : online ? "text-success" : "text-muted-foreground"}`}>{subtitle}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => setPanel((current) => current === "peer-media" ? "none" : "peer-media")}
+          aria-label={`Open shared media with ${peerName ?? "friend"}`}
+          className="relative flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <span className="relative shrink-0">
+            <Avatar path={profile?.avatar_url} name={peerName ?? "?"} size={40} />
+            <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-card ${online ? "bg-success" : "bg-muted-foreground"}`} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-display text-base font-semibold">{peerName ?? "WAVE"}</span>
+            <span className={`block truncate text-xs ${typing ? "text-primary" : online ? "text-success" : "text-muted-foreground"}`}>{subtitle}</span>
+          </span>
+        </button>
         <button
           onClick={toggleMic}
           disabled={status === "mic-denied"}
@@ -339,6 +346,8 @@ export function RoomStage({ roomId, code, selfId, firstName, nickname, avatarPat
         wallpaper={wallpaper}
         wallpaperStyle={wallpaperStyle}
         onTypingChange={setTyping}
+        peerMediaOpen={panel === "peer-media"}
+        onClosePeerMedia={() => setPanel("none")}
       />
 
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />

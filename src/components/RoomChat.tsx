@@ -17,7 +17,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { AudioMessage, ImageMessage, Lightbox, VideoMessage } from "@/components/ChatMedia";
+import { AudioMessage, ImageMessage, Lightbox, MediaGallery, VideoMessage, type ChatMediaGalleryItem } from "@/components/ChatMedia";
+import { supabase } from "@/integrations/supabase/client";
 
 type Props = {
   roomId: string;
@@ -28,6 +29,8 @@ type Props = {
   wallpaper: string;
   wallpaperStyle?: CSSProperties | undefined;
   onTypingChange?: (typing: boolean) => void;
+  peerMediaOpen: boolean;
+  onClosePeerMedia: () => void;
 };
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -68,7 +71,7 @@ function renderMessageWithLinks(message: string, own: boolean): ReactNode[] {
 type Pending = { kind: MediaKind; file: Blob; url: string };
 type OnceViewer = { kind: "text" | MediaKind; content: string; url: string | null };
 
-export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallpaper, wallpaperStyle, onTypingChange }: Props) {
+export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallpaper, wallpaperStyle, onTypingChange, peerMediaOpen, onClosePeerMedia }: Props) {
   const {
     messages,
     featuresAvailable,
@@ -92,6 +95,44 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
     refs,
     ensureLoaded,
   } = useRoomChat(roomId);
+  const [peerMedia, setPeerMedia] = useState<ChatMediaGalleryItem[]>([]);
+  const [peerMediaLoading, setPeerMediaLoading] = useState(false);
+  const [peerMediaError, setPeerMediaError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!peerMediaOpen) return;
+    let active = true;
+    setPeerMediaLoading(true);
+    setPeerMediaError(null);
+    void (async () => {
+      try {
+        const all: ChatMediaGalleryItem[] = [];
+        const pageSize = 500;
+        for (let offset = 0; offset < 10000; offset += pageSize) {
+          const { data, error } = await supabase
+            .from("room_messages")
+            .select("id, user_id, created_at, kind, media_path, view_once, deleted_at")
+            .eq("room_id", roomId)
+            .in("kind", ["image", "video"])
+            .not("media_path", "is", null)
+            .eq("view_once", false)
+            .is("deleted_at", null)
+            .order("created_at", { ascending: false })
+            .range(offset, offset + pageSize - 1);
+          if (error) throw error;
+          const rows = (data ?? []) as unknown as ChatMediaGalleryItem[];
+          all.push(...rows.filter((item) => !!item.media_path && !item.view_once && !item.deleted_at));
+          if (rows.length < pageSize) break;
+        }
+        if (active) setPeerMedia(all);
+      } catch {
+        if (active) setPeerMediaError("Impossible de charger les médias de cette conversation.");
+      } finally {
+        if (active) setPeerMediaLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [peerMediaOpen, roomId]);
+
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [viewOnceMode, setViewOnceMode] = useState(false);
   useEffect(() => {
@@ -573,6 +614,15 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {peerMediaOpen && (
+        <MediaGallery
+          items={peerMedia}
+          loading={peerMediaLoading}
+          error={peerMediaError}
+          peerName={peerName ?? "Friend"}
+          onClose={onClosePeerMedia}
+        />
+      )}
       {lightbox && <Lightbox url={lightbox} onClose={() => setLightbox(null)} />}
       {onceViewer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4" role="dialog" aria-modal="true" aria-label="View-once message">

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Ban, Camera, Check, CheckCheck, Eye, EyeOff, Image as ImageIcon, LoaderCircle, Mic, Plus, Reply, Send, Smile, SmilePlus, Square, Trash2, Video, X } from "lucide-react";
+import { Ban, Camera, Eye, EyeOff, Image as ImageIcon, LoaderCircle, Mic, Plus, Reply, Send, Smile, SmilePlus, Square, Trash2, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { MAX_MESSAGE_LENGTH, useRoomChat, type ChatMessage } from "@/hooks/useRoomChat";
@@ -89,7 +89,6 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
     sendMedia,
     typingUser,
     notifyTyping,
-    markSeen,
     refs,
     ensureLoaded,
   } = useRoomChat(roomId);
@@ -197,8 +196,7 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
     if (next.length > MAX_MESSAGE_LENGTH) return;
     setText(next);
     notifyTyping(selfId);
-    requestAnimationFrame(() => {
-      el?.focus();
+    requestAnimationFrame(() => {      el?.focus();
       const pos = start + emoji.length;
       el?.setSelectionRange(pos, pos);
     });
@@ -241,20 +239,6 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
     vv.addEventListener("resize", scrollDown);
     return () => vv.removeEventListener("resize", scrollDown);
   }, [scrollDown]);
-
-  // Delivered / read receipts: read only when this tab is actually visible.
-  const unseen = messages.some((m) => m.user_id !== selfId && (!m.read_at || !m.delivered_at));
-  useEffect(() => {
-    if (!unseen) return;
-    const run = () => void markSeen(document.visibilityState === "visible" && document.hasFocus());
-    run();
-    document.addEventListener("visibilitychange", run);
-    window.addEventListener("focus", run);
-    return () => {
-      document.removeEventListener("visibilitychange", run);
-      window.removeEventListener("focus", run);
-    };
-  }, [unseen, messages.length, markSeen, selfId]);
 
   useEffect(() => () => {
     if (pending) URL.revokeObjectURL(pending.url);
@@ -370,7 +354,6 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
             lastInGroup={messages[i + 1]?.user_id !== m.user_id}
             name={m.user_id === selfId ? selfName : peerName ?? "Friend"}
             peerAvatar={peerAvatar}
-            showStatus={m.id === lastOwnId}
             onOpen={setLightbox}
             quoted={m.reply_to_message_id ? findMsg(m.reply_to_message_id) : undefined}
             quotedName={(q) => nameOf(q.user_id)}
@@ -397,8 +380,7 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
                 <span key={d} className="typing-dot h-1.5 w-1.5 rounded-full bg-muted-foreground" style={{ animationDelay: `${d * 0.15}s` }} />
               ))}
             </div>
-          </div>
-        )}
+          </div>        )}
       </div>
 
       <div className="relative z-20 min-w-0 max-w-full overflow-x-clip border-t border-border bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
@@ -597,8 +579,7 @@ export function RoomChat({ roomId, selfId, selfName, peerName, peerAvatar, wallp
           <button onClick={() => setOnceViewer(null)} aria-label="Close view-once message" className="absolute right-4 top-4 rounded-full bg-secondary p-2">
             <X className="h-5 w-5" />
           </button>
-          <div className="max-h-full max-w-full overflow-auto rounded-xl bg-card p-3">
-            {onceViewer.kind === "text" && <p className="max-w-xl whitespace-pre-wrap break-words text-base">{onceViewer.content}</p>}
+          <div className="max-h-full max-w-full overflow-auto rounded-xl bg-card p-3">            {onceViewer.kind === "text" && <p className="max-w-xl whitespace-pre-wrap break-words text-base">{onceViewer.content}</p>}
             {onceViewer.kind === "image" && onceViewer.url && <img src={onceViewer.url} alt="View-once photo" className="fade-img max-h-[80dvh] max-w-full rounded-xl object-contain" />}
             {onceViewer.kind === "video" && onceViewer.url && <video src={onceViewer.url} controls playsInline autoPlay className="max-h-[80dvh] max-w-full rounded-xl bg-background" />}
             {onceViewer.kind === "audio" && onceViewer.url && <audio src={onceViewer.url} controls autoPlay className="w-full" />}
@@ -617,7 +598,6 @@ function Bubble({
   lastInGroup,
   name,
   peerAvatar,
-  showStatus,
   onOpen,
   quoted,
   quotedName,
@@ -636,7 +616,6 @@ function Bubble({
   lastInGroup: boolean;
   name: string;
   peerAvatar: string | null;
-  showStatus: boolean;
   onOpen: (u: string) => void;
   quoted: ChatMessage | null | undefined;
   quotedName: (q: ChatMessage) => string;
@@ -777,14 +756,11 @@ function Bubble({
             className="mt-0.5 flex items-center gap-1 px-1 text-[10px] text-muted-foreground hover:text-foreground"
           >
             {timeFmt.format(new Date(m.created_at))}
-            {own && <Receipt m={m} />}
           </button>
         )}
         {infoOpen && !deleted && (
           <div role="group" aria-label="Message info" className="msg-in mt-1 space-y-0.5 rounded-lg border border-border bg-popover px-3 py-2 text-[11px] leading-5 text-muted-foreground shadow-sm">
             <div>Sent · <span className="text-foreground">{timeWithDay(m.created_at)}</span></div>
-            <div>{own ? "Delivered" : "Received"} · <span className="text-foreground">{m.delivered_at ? timeWithDay(m.delivered_at) : "—"}</span></div>
-            <div>Read · <span className="text-foreground">{m.read_at ? timeWithDay(m.read_at) : "—"}</span></div>
           </div>
         )}
       </div>
@@ -797,8 +773,7 @@ function Bubble({
           >
             <Reply className="h-4 w-4" />
           </button>
-          <button
-            onClick={() => onActions(true)}
+          <button            onClick={() => onActions(true)}
             aria-label="React"
             title="React (or double-click for ❤️)"
             className="mb-5 hidden shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition-opacity hover:bg-secondary hover:text-foreground focus:opacity-100 group-hover:opacity-100 sm:block"
@@ -827,12 +802,6 @@ function snippet(m: ChatMessage) {
   if (m.kind === "video") return `🎥 ${m.message || "Video"}`;
   if (m.kind === "audio") return "🎤 Voice message";
   return m.message;
-}
-
-function Receipt({ m }: { m: ChatMessage }) {
-  if (m.read_at) return <CheckCheck className="h-3.5 w-3.5 text-primary transition-colors" aria-label="Read" />;
-  if (m.delivered_at) return <CheckCheck className="h-3.5 w-3.5 transition-colors" aria-label="Delivered" />;
-  return <Check className="h-3.5 w-3.5" aria-label="Sent" />;
 }
 
 function VoiceButton({ onDone, onError }: { onDone: (b: Blob) => void; onError: (e: string | null) => void }) {

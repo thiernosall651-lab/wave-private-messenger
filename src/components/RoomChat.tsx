@@ -694,6 +694,7 @@ function Bubble({
   const shape = own
     ? `rounded-2xl ${lastInGroup ? "rounded-br-sm" : ""} bg-primary text-primary-foreground`
     : `rounded-2xl ${lastInGroup ? "rounded-bl-sm" : ""} bg-secondary text-foreground`;
+  if (deleted) return null;
   return (
     <div
       data-mid={m.id}

@@ -3,6 +3,8 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
+const MAINTENANCE_ENDS_AT = Date.parse("2026-12-10T19:16:00Z");
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
@@ -18,8 +20,6 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-// h3 swallows in-handler throws into a normal 500 Response with body
-// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
@@ -44,8 +44,24 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+function maintenanceResponse(): Response {
+  return new Response(
+    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAVE — Maintenance</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080d18;color:#f4f7fb;font-family:Arial,sans-serif;text-align:center}.box{max-width:480px;padding:32px}h1{font-size:30px;margin-bottom:12px}p{color:#aab6c8;line-height:1.7}</style></head><body><main class="box"><h1>WAVE est temporairement indisponible</h1><p>Le service est en maintenance pendant quelques jours. L’accès sera rétabli automatiquement après cette période. Merci de votre patience.</p></main></body></html>`,
+    {
+      status: 503,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store, no-cache, must-revalidate",
+        "retry-after": "604800",
+      },
+    },
+  );
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    if (Date.now() < MAINTENANCE_ENDS_AT) return maintenanceResponse();
+
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
